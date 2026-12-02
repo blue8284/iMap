@@ -1,0 +1,29 @@
+services:
+  imap-api:
+    build: ./api
+    container_name: imap-api
+    restart: unless-stopped
+    env_file: .env
+    networks:
+      - imap_default
+      - postgres_internal
+
+  imap-web:
+    image: nginx:alpine
+    container_name: imap-web
+    restart: unless-stopped
+    depends_on:
+      - imap-api
+    ports:
+      - "127.0.0.1:8767:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./public:/usr/share/nginx/html:ro
+    networks:
+      - imap_default
+
+networks:
+  imap_default:
+    driver: bridge
+  postgres_internal:
+    external: true
