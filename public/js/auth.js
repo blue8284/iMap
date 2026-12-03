@@ -80,8 +80,6 @@ export function initAuth(onAuthChanged) {
   $("btn-logout").onclick = async () => {
     await apiFetch("/auth/logout", { method: "POST" });
     state.user = null;
-    state.activeTripId = "";
-    state.activeTripDetail = null;
     renderAuthButton();
     $("auth-dialog").close();
     showToast("Đã đăng xuất");

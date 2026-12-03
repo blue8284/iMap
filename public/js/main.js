@@ -1,31 +1,30 @@
 import { $, apiFetch } from "./api.js";
 import { initAuth, refreshSession } from "./auth.js";
+import { initCollections, loadCollections, refreshCollection } from "./collections.js";
 import { applyFiltersAndRender, initLayerControls, renderFacetDropdowns, selectPlace } from "./layers.js";
 import { cancelPick, fitMapToVisible, initMap, invalidateMapSize } from "./map.js";
 import { initPlaceModal, openPlaceModal } from "./places_modal.js";
+import { initProfile } from "./profile.js";
 import { loadSavedPersonalOrigins, state } from "./state.js";
-import { addPlaceToActiveTrip, initSocialAndTrips, renderTripBanner, renderTripContextDropdown } from "./trips.js";
+import { initTrips, loadTrips, openTripPicker, resetTripSession } from "./trips.js";
+import { report } from "./workspace_dialog.js";
+
+let openCollection;
+let openTrip;
 
 async function loadCoreData(fit = false) {
   const [placesRes, tagsRes, layersRes] = await Promise.all([
     apiFetch("/places"),
     apiFetch("/tags"),
     apiFetch("/layers"),
+    loadCollections(),
+    loadTrips(),
   ]);
   state.places = placesRes.places || [];
   state.facets = placesRes.facets || { countries: [], cities: [], tags: [] };
   state.allTags = tagsRes.tags || [];
   state.layers = layersRes.layers || [];
   renderFacetDropdowns();
-
-  if (state.user) {
-    const tripsRes = await apiFetch("/trips");
-    state.trips = tripsRes.trips || [];
-  } else {
-    state.trips = [];
-  }
-  renderTripContextDropdown();
-  renderTripBanner(handleSelectFromStop);
   rerender();
   if (fit && !state.listMode && state.filteredPlaces.length) fitMapToVisible();
 }
@@ -36,27 +35,12 @@ async function reloadLayersOnly() {
   rerender();
 }
 
-async function reloadTripsOnly() {
-  if (!state.user) return;
-  const res = await apiFetch("/trips");
-  state.trips = res.trips || [];
-  renderTripContextDropdown();
-}
-
-function handleEditPlace(place) {
-  openPlaceModal(place);
-}
-
 function handleAddToTrip(place) {
-  addPlaceToActiveTrip(place, rerender, handleSelectFromStop);
-}
-
-function handleSelectFromStop(placeId) {
-  selectPlace(placeId, true, handleEditPlace, handleAddToTrip);
+  return report(() => openTripPicker(Array.isArray(place) ? place : [place]));
 }
 
 function rerender() {
-  applyFiltersAndRender(handleEditPlace, handleAddToTrip);
+  applyFiltersAndRender(openPlaceModal, handleAddToTrip);
 }
 
 function setViewMode(toList) {
@@ -67,30 +51,63 @@ function setViewMode(toList) {
   if (!toList) invalidateMapSize();
 }
 
-async function bootstrap() {
-  state.origins = loadSavedPersonalOrigins();
+async function openDeepLink() {
+  const query = new URLSearchParams(location.search);
+  if (query.has("trip")) await openTrip(query.get("trip"), query.get("day"));
+  else if (query.has("collection")) {
+    if (!state.user) $("btn-auth").click();
+    else await openCollection(query.get("collection"));
+  }
+}
 
+async function bootstrap() {
   for (const btn of document.querySelectorAll("[data-close]")) {
     btn.onclick = () => $(btn.dataset.close).close();
   }
-
   $("view-map").onclick = () => setViewMode(false);
   $("view-list").onclick = () => { cancelPick(); setViewMode(true); };
 
-  initMap((placeId, fromList) => selectPlace(placeId, fromList, handleEditPlace, handleAddToTrip));
+  initMap();
   initAuth(async () => {
     state.origins = loadSavedPersonalOrigins();
+    state.collection = null;
+    state.selectedPlaces.clear();
+    state.selectMultiple = false;
+    state.selectedPlaceId = null;
+    if (!state.user) {
+      state.places = [];
+      state.layers = [];
+      state.allTags = [];
+      state.roadDistances.clear();
+      state.roadCacheKey = "";
+      resetTripSession();
+      history.replaceState(null, "", location.pathname);
+    }
     await loadCoreData(true);
+    if (state.user) await report(openDeepLink);
   });
-  initLayerControls(handleEditPlace, handleAddToTrip, reloadLayersOnly);
+  initLayerControls(openPlaceModal, handleAddToTrip, reloadLayersOnly);
   initPlaceModal(async (savedId) => {
     if (savedId) state.selectedPlaceId = savedId;
     await loadCoreData(false);
+    await refreshCollection(rerender);
   });
-  initSocialAndTrips(reloadTripsOnly, rerender, handleSelectFromStop);
+  openTrip = initTrips(rerender);
+  openCollection = initCollections(rerender, handleAddToTrip);
+  initProfile();
 
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.user && !state.tripMode && state.collection) report(() => refreshCollection(rerender));
+  });
+  setInterval(() => {
+    if (!document.hidden && state.user && !state.tripMode && state.collection && !$("workspace-dialog").open) {
+      report(() => refreshCollection(rerender));
+    }
+  }, 30000);
   await refreshSession();
+  state.origins = loadSavedPersonalOrigins();
   await loadCoreData(true);
+  await openDeepLink();
 }
 
-bootstrap();
+report(bootstrap);

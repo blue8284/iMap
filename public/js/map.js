@@ -6,6 +6,7 @@ let placeLayer;
 let originLayer;
 let pathLayer;
 let roadSeq = 0;
+let itineraryPoints = [];
 
 const MAP_THEME_KEY = "imap_map_theme";
 
@@ -20,7 +21,7 @@ function applyMapTheme(theme) {
   }
 }
 
-export function initMap(onSelectPlace) {
+export function initMap() {
   map = L.map("map", { zoomControl: false, minZoom: 2, maxZoom: 19 }).setView([10.785, 106.695], 12);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxNativeZoom: 19,
@@ -56,9 +57,8 @@ export function initMap(onSelectPlace) {
   $("btn-zoom-in").onclick = () => map.zoomIn();
   $("btn-zoom-out").onclick = () => map.zoomOut();
   $("btn-fit-map").onclick = () => fitMapToVisible();
-  $("btn-cancel-pick").onclick = () => cancelPick();
+  $("btn-cancel-pick").onclick = $("trip-cancel-pick").onclick = () => cancelPick();
 
-  return { map, onSelectPlace };
 }
 
 export function invalidateMapSize() {
@@ -73,8 +73,8 @@ export function panToCoords(lat, lng, zoom) {
 
 export function fitMapToVisible() {
   if (!map) return;
-  const pts = state.filteredPlaces.map((p) => [p.lat, p.lng]);
-  for (const o of getActiveOrigins()) pts.push([o.lat, o.lng]);
+  const pts = state.tripMode ? itineraryPoints : state.filteredPlaces.filter((p) => p.lat != null).map((p) => [p.lat, p.lng]);
+  if (!state.tripMode) for (const o of getActiveOrigins()) pts.push([o.lat, o.lng]);
   if (pts.length) {
     map.fitBounds(pts, { padding: [46, 46], maxZoom: 14 });
   }
@@ -82,14 +82,16 @@ export function fitMapToVisible() {
 
 export function startPick(hintText, onPick, onCancel = null) {
   state.pickSession = { onPick, onCancel };
-  $("pick-banner-text").textContent = hintText;
-  $("pick-banner").hidden = false;
+  const bannerId = state.tripMode ? "trip-pick-banner" : "pick-banner";
+  $(bannerId + "-text").textContent = hintText;
+  $(bannerId).hidden = false;
   $("map").style.cursor = "crosshair";
 }
 
 export function stopPick() {
   state.pickSession = null;
   $("pick-banner").hidden = true;
+  $("trip-pick-banner").hidden = true;
   $("map").style.cursor = "";
 }
 
@@ -183,7 +185,8 @@ export function renderMapMarkers(onSelectPlace) {
   pathLayer.clearLayers();
 
   for (const p of state.filteredPlaces) {
-    const selected = p.id === state.selectedPlaceId;
+    if (p.lat == null) continue;
+    const selected = p.id === state.selectedPlaceId || state.selectedPlaces.has(p.id);
     const pinColor = p.tags?.[0]?.color || "#f7b2a6";
     const marker = L.marker([p.lat, p.lng], {
       icon: L.divIcon({
@@ -228,4 +231,36 @@ export function renderMapMarkers(onSelectPlace) {
       ).addTo(pathLayer);
     }
   });
+}
+
+export function renderItineraryMap({ pins = [], legs = [] }, onSelect) {
+  placeLayer.clearLayers();
+  originLayer.clearLayers();
+  pathLayer.clearLayers();
+  itineraryPoints = pins.map((p) => [p.lat, p.lng]);
+  for (const { id, label, lat, lng, badge, kind } of pins) {
+    L.marker([lat, lng], {
+      title: label,
+      icon: L.divIcon({
+        className: "map-pin",
+        html: `<span class="itinerary-pin ${kind}">${escapeHTML(badge)}</span>`,
+        iconSize: [28, 28], iconAnchor: [14, 14],
+      }),
+    }).addTo(placeLayer).on("click", () => {
+      if (state.pickSession) {
+        const { onPick } = state.pickSession;
+        stopPick();
+        onPick(lat, lng);
+      } else {
+        onSelect(id);
+      }
+    });
+  }
+  for (const { id, geometry, dashed, privateLeg } of legs) {
+    if (!geometry || geometry.length < 2) continue;
+    L.polyline(geometry, {
+      color: privateLeg ? "#cbb6e8" : "#ffb297", weight: privateLeg ? 3 : 5,
+      dashArray: dashed ? "6 7" : undefined, opacity: .85,
+    }).addTo(pathLayer).on("click", () => { if (!state.pickSession) onSelect(id); });
+  }
 }

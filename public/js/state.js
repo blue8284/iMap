@@ -8,8 +8,10 @@ export const state = {
   allTags: [],
   layers: [],
   trips: [],
-  activeTripId: "",
-  activeTripDetail: null,
+  collection: null,
+  selectMultiple: false,
+  selectedPlaces: new Map(),
+  tripMode: false,
   selectedPlaceId: null,
   listMode: false,
 
@@ -36,9 +38,13 @@ export const state = {
   pickSession: null, // { onPick(lat, lng), onCancel() }
 };
 
-export function loadSavedPersonalOrigins() {
+function originStorageKey() {
+  return `${ORIGINS_STORAGE_KEY}:${state.user?.id || "guest"}`;
+}
+
+export function loadSavedPersonalOrigins(legacy = false) {
   try {
-    const raw = JSON.parse(localStorage.getItem(ORIGINS_STORAGE_KEY) || "[]");
+    const raw = JSON.parse(localStorage.getItem(legacy ? ORIGINS_STORAGE_KEY : originStorageKey()) || "[]");
     if (!Array.isArray(raw)) return [];
     return raw.filter((o) => o && typeof o.label === "string" && Number.isFinite(o.lat) && Number.isFinite(o.lng));
   } catch {
@@ -47,9 +53,8 @@ export function loadSavedPersonalOrigins() {
 }
 
 export function persistPersonalOrigins() {
-  if (state.activeTripId) return;
   try {
-    localStorage.setItem(ORIGINS_STORAGE_KEY, JSON.stringify(state.origins));
+    localStorage.setItem(originStorageKey(), JSON.stringify(state.origins));
   } catch {}
 }
 

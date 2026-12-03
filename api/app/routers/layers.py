@@ -21,7 +21,7 @@ class LayerCreate(BaseModel):
 
 @router.get("")
 def list_layers(user: Optional[dict] = Depends(get_current_user)):
-    """Return saved layers for the signed-in user (or admin demo presets if anonymous)."""
+    """Return saved layers for the signed-in user (for authenticated requests)."""
     with get_db() as conn:
         with conn.cursor() as cur:
             if user:
@@ -35,15 +35,7 @@ def list_layers(user: Optional[dict] = Depends(get_current_user)):
                     (user["id"],),
                 )
             else:
-                cur.execute(
-                    """
-                    SELECT l.id::text, l.owner_id::text, l.name, l.layer_type, l.config, l.is_pinned, l.sort_order
-                    FROM imap.map_layers l
-                    JOIN imap.users u ON u.id = l.owner_id
-                    WHERE u.username = 'admin' AND l.is_pinned = TRUE
-                    ORDER BY l.sort_order ASC
-                    """
-                )
+                return {"layers": []}
             return {"layers": dict_rows(cur)}
 
 

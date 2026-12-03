@@ -1,5 +1,6 @@
 import { $, apiFetch, escapeHTML, formatKm, showToast, stripAccents } from "./api.js";
 import { fitMapToVisible, getPlaceDistanceSummary, panToCoords, renderMapMarkers, startPick, syncRoadDistances } from "./map.js";
+import { formatPrice } from "./workspace_dialog.js";
 import { getActiveOrigins, persistPersonalOrigins, state } from "./state.js";
 
 const STATUS_LABELS = {
@@ -31,12 +32,17 @@ export function applyFiltersAndRender(onEditPlace, onAddPlaceToTrip) {
   const activeOrigins = getActiveOrigins();
 
   const items = [];
-  for (const p of state.places) {
+  const collection = state.collection;
+  const candidates = collection ? collection.places.map((p) => {
+    const saved = collection.is_owner ? state.places.find((row) => row.id === p.id) : null;
+    return saved || { ...p, collectionOnly: true };
+  }) : state.places;
+  for (const p of candidates) {
     // Source check
     let srcBucket = "public";
     if (state.user && p.owner_id === state.user.id) srcBucket = "mine";
     else if (p.visibility === "friends") srcBucket = "friends";
-    if (!state.filters.sources.has(srcBucket)) continue;
+    if (!p.collectionOnly && !state.filters.sources.has(srcBucket)) continue;
 
     if (state.filters.countryCode && p.country_code !== state.filters.countryCode) continue;
     if (state.filters.regionCity && p.region_city !== state.filters.regionCity) continue;
@@ -53,8 +59,8 @@ export function applyFiltersAndRender(onEditPlace, onAddPlaceToTrip) {
       if (!hay.includes(normText)) continue;
     }
 
-    const distInfo = getPlaceDistanceSummary(p);
-    if (radiusLimit && activeOrigins.length && state.originCalcMode === "anchor") {
+    const distInfo = p.lat == null ? null : getPlaceDistanceSummary(p);
+    if (!p.collectionOnly && radiusLimit && activeOrigins.length && state.originCalcMode === "anchor") {
       if (!distInfo || distInfo.primaryKm > radiusLimit) continue;
     }
 
@@ -85,15 +91,26 @@ export function applyFiltersAndRender(onEditPlace, onAddPlaceToTrip) {
   renderOriginsList(onEditPlace, onAddPlaceToTrip);
   renderTagChips(onEditPlace, onAddPlaceToTrip);
   renderResults(items, onEditPlace, onAddPlaceToTrip);
-  renderMapMarkers((id, fromList) => selectPlace(id, fromList, onEditPlace, onAddPlaceToTrip));
-  renderPlaceDetail(onEditPlace, onAddPlaceToTrip);
+  if (!state.tripMode) {
+    renderMapMarkers((id, fromList) => selectPlace(id, fromList, onEditPlace, onAddPlaceToTrip));
+    renderPlaceDetail(onEditPlace, onAddPlaceToTrip);
+  }
 }
 
 export function selectPlace(placeId, fromList, onEditPlace, onAddPlaceToTrip) {
-  state.selectedPlaceId = placeId;
+  if (state.selectMultiple) {
+    const place = state.filteredPlaces.find((p) => p.id === placeId);
+    if (!place || place.unavailable) return;
+    if (state.selectedPlaces.has(placeId)) state.selectedPlaces.delete(placeId);
+    else state.selectedPlaces.set(placeId, {
+      ...place, collection_id: state.collection?.is_owner ? undefined : state.collection?.id,
+    });
+  } else {
+    state.selectedPlaceId = placeId;
+  }
   applyFiltersAndRender(onEditPlace, onAddPlaceToTrip);
   const p = state.filteredPlaces.find((row) => row.id === placeId);
-  if (p && !state.listMode && fromList) panToCoords(p.lat, p.lng);
+  if (p?.lat != null && !state.listMode && fromList) panToCoords(p.lat, p.lng);
   if (!fromList) {
     $("results-list").querySelector(`[data-place-id="${placeId}"]`)?.scrollIntoView({ block: "nearest" });
   }
@@ -114,17 +131,18 @@ export function renderFacetDropdowns() {
 }
 
 function renderSavedLayers(onEditPlace, onAddPlaceToTrip) {
-  const box = $("saved-layers-list");
-  if (!state.layers.length) {
-    box.innerHTML = '<span class="muted small">Chưa có layer lưu sẵn.</span>';
-    return;
-  }
-  box.innerHTML = state.layers.map((l) => {
+  const filters = $("saved-layers-list");
+  const origins = $("legacy-origins-list");
+  const layerButton = (l) => {
     const badge = l.layer_type === "origin_set" ? "📍 " : "🏷️ ";
     return `<button type="button" class="chip-btn" data-layer-id="${escapeHTML(l.id)}">${badge}${escapeHTML(l.name)}</button>`;
-  }).join("");
+  };
+  const filterButtons = state.layers.filter((l) => l.layer_type === "destination_filter").map(layerButton).join("");
+  const originButtons = state.layers.filter((l) => l.layer_type === "origin_set").map(layerButton).join("");
+  filters.innerHTML = filterButtons || '<span class="muted small">Chưa có bộ lọc đã lưu.</span>';
+  origins.innerHTML = originButtons ? '<span class="muted small">Bộ mốc bản đồ</span>' + originButtons : "";
 
-  box.onclick = (ev) => {
+  filters.onclick = origins.onclick = (ev) => {
     const btn = ev.target.closest("[data-layer-id]");
     if (!btn) return;
     const layer = state.layers.find((x) => x.id === btn.dataset.layerId);
@@ -259,6 +277,9 @@ function renderResults(items, onEditPlace, onAddPlaceToTrip) {
   const countries = new Set(items.map((x) => x.place.country_code).filter(Boolean)).size;
   $("results-summary").textContent = countries ? `${countries} quốc gia` : "";
 
+  $("btn-pick-places").setAttribute("aria-pressed", String(state.selectMultiple));
+  $("btn-batch-trip").hidden = !state.selectedPlaces.size;
+  $("btn-batch-trip").textContent = `Thêm vào Trip (${state.selectedPlaces.size})`;
   const box = $("results-list");
   if (!items.length) {
     box.innerHTML = `
@@ -271,13 +292,13 @@ function renderResults(items, onEditPlace, onAddPlaceToTrip) {
   }
 
   box.innerHTML = items.map(({ place: p, distInfo }) => {
-    const selected = p.id === state.selectedPlaceId;
+    const selected = p.id === state.selectedPlaceId || state.selectedPlaces.has(p.id);
     const distLabel = distInfo
       ? (state.originCalcMode === "group" ? `Max ${formatKm(distInfo.maxKm)}` : formatKm(distInfo.primaryKm))
       : "";
     const tagHtml = (p.tags || []).slice(0, 4).map((t) => `<span class="tag-pill">#${escapeHTML(t.slug)}</span>`).join("");
     return `
-      <button type="button" class="place-card${selected ? " active" : ""}" data-place-id="${escapeHTML(p.id)}">
+      <button type="button" class="place-card${selected ? " active" : ""}" data-place-id="${escapeHTML(p.id)}" ${p.unavailable ? "disabled" : ""} ${state.selectMultiple ? `aria-pressed="${selected}"` : ""}>
         <div class="place-card-top">
           <span class="place-card-title">${escapeHTML(p.name)}</span>
           ${distLabel ? `<span class="dist-pill">${distLabel}</span>` : ""}
@@ -297,14 +318,14 @@ function renderResults(items, onEditPlace, onAddPlaceToTrip) {
 function renderPlaceDetail(onEditPlace, onAddPlaceToTrip) {
   const panel = $("place-detail");
   const p = state.filteredPlaces.find((row) => row.id === state.selectedPlaceId);
-  if (!p) {
+  if (!p || p.unavailable) {
     panel.hidden = true;
     return;
   }
   panel.hidden = false;
   const activeOrigins = getActiveOrigins();
   const distInfo = getPlaceDistanceSummary(p);
-  const gmapsUrl = p.metadata?.google_maps_url || `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
+  const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
 
   const routeRows = activeOrigins.length
     ? `<table class="route-table"><thead><tr><th>Điểm xuất phát</th><th>${state.distanceEngine === "road" ? "Ô tô" : "Chim bay"}</th><th>Chỉ đường</th></tr></thead><tbody>` +
@@ -316,6 +337,7 @@ function renderPlaceDetail(onEditPlace, onAddPlaceToTrip) {
       "</tbody></table>"
     : "";
 
+  const price = p.reference_price;
   const canEdit = Boolean(state.user && (p.owner_id === state.user.id || (p.visibility === "public" && state.user.role === "admin")));
 
   panel.innerHTML = `
@@ -333,12 +355,15 @@ function renderPlaceDetail(onEditPlace, onAddPlaceToTrip) {
       ${(p.tags || []).map((t) => `<span class="tag-pill" style="border-color:${escapeHTML(t.color)}">#${escapeHTML(t.slug)}</span>`).join("")}
     </div>
     ${p.notes ? `<p style="margin:0;font-size:13px">${escapeHTML(p.notes)}</p>` : ""}
+    ${price ? `<p class="small">Chi phí tham khảo · ${price.minimum === 0 && !price.maximum
+      ? "Miễn phí" : `${formatPrice(price.minimum, price.maximum, price.currency)} / ${price.unit === "person" ? "người" : "nhóm"}`}
+      ${price.note ? " · " + escapeHTML(price.note) : ""}</p>` : ""}
     ${routeRows}
     <div class="chip-wrap">
       <a class="btn-xs" href="${escapeHTML(gmapsUrl)}" target="_blank" rel="noopener">Google Maps</a>
       ${p.source_url ? `<a class="btn-xs" href="${escapeHTML(p.source_url)}" target="_blank" rel="noopener">Link nguồn</a>` : ""}
       <button id="btn-set-as-origin" class="btn-xs" type="button">Đặt làm Origin</button>
-      ${state.activeTripId ? `<button id="btn-add-to-trip" class="btn-xs active" type="button">+ Thêm vào Trip</button>` : ""}
+      ${state.user ? `<button id="btn-add-to-trip" class="btn-xs active" type="button">+ Thêm vào Trip</button>` : ""}
       ${canEdit ? `<button id="btn-edit-place" class="btn-xs" type="button">Sửa</button>` : ""}
     </div>
   `;
@@ -361,7 +386,7 @@ function renderPlaceDetail(onEditPlace, onAddPlaceToTrip) {
     syncRoadDistances(() => applyFiltersAndRender(onEditPlace, onAddPlaceToTrip));
     showToast(`Đã thêm "${p.name}" vào Layer Origin`);
   };
-  $("btn-add-to-trip")?.addEventListener("click", () => onAddPlaceToTrip(p));
+  $("btn-add-to-trip")?.addEventListener("click", () => onAddPlaceToTrip({ ...p, collection_id: state.collection?.is_owner ? undefined : state.collection?.id }));
   $("btn-edit-place")?.addEventListener("click", () => onEditPlace(p));
 }
 

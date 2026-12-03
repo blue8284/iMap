@@ -5,6 +5,7 @@ import uuid
 from . import config
 from .auth import hash_secret
 from .db import dict_one, get_db
+from .itinerary_store import resolve_route
 
 # Deterministic UUIDs so re-running seed never duplicates demo data
 DEMO_NAMESPACE = uuid.UUID("776109e2-7482-468d-8e23-2c913b870000")
@@ -458,10 +459,10 @@ def seed_initial_data() -> None:
                 )
                 cur.execute(
                     """
-                    INSERT INTO imap.trip_members (trip_id, user_id, role, origin_label, origin_lat, origin_lng, share_origin)
+                    INSERT INTO imap.trip_members (trip_id, user_id, role, origin_label, origin_lat, origin_lng, share_origin, attending)
                     VALUES
-                      (%s, %s, 'owner', 'Ga Đà Lạt', 11.9412, 108.4551, TRUE),
-                      (%s, %s, 'editor', 'Bến xe Liên Tỉnh Đà Lạt', 11.9261, 108.4452, TRUE)
+                      (%s, %s, 'owner', 'Ga Đà Lạt', 11.9412, 108.4551, TRUE, TRUE),
+                      (%s, %s, 'editor', 'Bến xe Liên Tỉnh Đà Lạt', 11.9261, 108.4452, TRUE, TRUE)
                     ON CONFLICT DO NOTHING
                     """,
                     (trip_id, user_ids["admin"], trip_id, user_ids["guest1"]),
@@ -481,11 +482,12 @@ def seed_initial_data() -> None:
                     ("stop-4", "place-quang-truong-lam-vien", 2, 1, "Dạo bộ quanh hồ"),
                 ]
                 for stop_key, place_key, day_no, order, note in stops:
+                    route_id = resolve_route(cur, trip_id, day_no)
                     cur.execute(
                         """
-                        INSERT INTO imap.trip_stops (id, trip_id, place_id, day_number, sort_order, added_by, note)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        INSERT INTO imap.trip_stops (id, trip_id, place_id, day_number, sort_order, added_by, note, route_id)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                         ON CONFLICT DO NOTHING
                         """,
-                        (_demo_uuid(stop_key), trip_id, place_ids[place_key], day_no, order, user_ids["admin"], note),
+                        (_demo_uuid(stop_key), trip_id, place_ids[place_key], day_no, order, user_ids["admin"], note, route_id),
                     )

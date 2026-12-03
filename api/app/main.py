@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from .routers import auth, friends, layers, places, tags, trips
+from .routers import auth, collections, friends, layers, places, profile_origins, tags, trips
 from .seed import seed_initial_data
 
 
@@ -36,3 +36,5 @@ app.include_router(tags.router)
 app.include_router(layers.router)
 app.include_router(friends.router)
 app.include_router(trips.router)
+app.include_router(collections.router)
+app.include_router(profile_origins.router)

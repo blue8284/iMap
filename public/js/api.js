@@ -78,7 +78,10 @@ export async function apiFetch(path, options = {}) {
   const contentType = res.headers.get("content-type") || "";
   const data = contentType.includes("application/json") ? await res.json() : await res.text();
   if (!res.ok) {
-    const msg = typeof data === "object" && data?.detail ? data.detail : "Có lỗi xảy ra. Vui lòng thử lại.";
+    const details = data?.detail;
+    const msg = typeof details === "string" ? details
+      : Array.isArray(details) ? details.map((d) => d.msg).join(" · ")
+      : "Có lỗi xảy ra. Vui lòng thử lại.";
     throw Object.assign(new Error(msg), { status: res.status });
   }
   return data;
