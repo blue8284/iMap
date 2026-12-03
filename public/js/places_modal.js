@@ -1,11 +1,13 @@
 import { $, apiFetch, escapeHTML, parseCoordsInput, showToast, slugifyTag } from "./api.js";
 import { openAuthDialog } from "./auth.js";
-import { startPick } from "./map.js";
+import { invalidateMapSize, startPick } from "./map.js";
 import { priceFields, readPrice } from "./workspace_dialog.js";
 import { state } from "./state.js";
 
 let editingPlace = null;
 let selectedTagSlugs = [];
+let defaultOnSaved = async () => {};
+let activeOnSaved = null;
 
 function renderTagPicker() {
   const suggBox = $("place-tag-suggestions");
@@ -48,18 +50,32 @@ function addFreeTags(rawText) {
   renderTagPicker();
 }
 
-export function openPlaceModal(place = null) {
+export async function deletePlaceWithConfirm(place, onDone = defaultOnSaved) {
+  if (!place) return false;
+  if (!confirm(`Xóa địa điểm "${place.name}" khỏi bản đồ?\nCác lượt ghé dùng địa điểm này trong chuyến đi cũng sẽ bị gỡ.`)) {
+    return false;
+  }
+  await apiFetch(`/places/${place.id}`, { method: "DELETE" });
+  if (state.selectedPlaceId === place.id) state.selectedPlaceId = null;
+  state.selectedPlaces.delete(place.id);
+  showToast(`Đã xóa "${place.name}"`);
+  await onDone(null);
+  return true;
+}
+
+export function openPlaceModal(place = null, onSavedOverride = null) {
   if (!state.user) {
     openAuthDialog();
     showToast("Đăng nhập để lưu địa điểm.");
     return;
   }
   editingPlace = place;
+  activeOnSaved = onSavedOverride || defaultOnSaved;
   const form = $("place-form");
   form.reset();
   $("place-price").innerHTML = priceFields(place?.reference_price, "Chi phí tham khảo");
   $("place-error").textContent = "";
-  $("place-dialog-title").textContent = place ? "Sửa địa điểm" : "Lưu địa điểm mới";
+  $("place-dialog-title").textContent = place ? "Sửa thông tin địa điểm" : "Lưu địa điểm mới";
   $("btn-delete-place").hidden = !place;
   $("opt-public").hidden = state.user?.role !== "admin";
 
@@ -83,6 +99,7 @@ export function openPlaceModal(place = null) {
 }
 
 export function initPlaceModal(onSaved) {
+  defaultOnSaved = onSaved;
   $("btn-add-place").onclick = () => openPlaceModal(null);
 
   $("btn-add-tag-chip").onclick = () => addFreeTags($("place-tag-input").value);
@@ -95,14 +112,25 @@ export function initPlaceModal(onSaved) {
 
   $("btn-pick-place").onclick = () => {
     const dlg = $("place-dialog");
+    const restoreList = !state.tripMode && state.listMode;
+    const inTrip = state.tripMode;
+    $("workspace").classList.remove("list-mode");
+    if (inTrip) $("workspace").classList.add("profile-map-pick");
+    invalidateMapSize();
     dlg.close();
+    const resume = () => {
+      $("workspace").classList.toggle("list-mode", restoreList);
+      $("workspace").classList.remove("profile-map-pick");
+      invalidateMapSize();
+      dlg.showModal();
+    };
     startPick(
-      "Click lên bản đồ để ghim tọa độ địa điểm...",
+      "Bấm lên bản đồ để ghim tọa độ địa điểm...",
       (lat, lng) => {
         $("place-form").elements.coords.value = `${lat}, ${lng}`;
-        dlg.showModal();
+        resume();
       },
-      () => dlg.showModal()
+      resume
     );
   };
 
@@ -114,7 +142,7 @@ export function initPlaceModal(onSaved) {
 
     const pt = parseCoordsInput(form.elements.coords.value);
     if (!pt) {
-      $("place-error").textContent = "Tọa độ không hợp lệ. Nhập 'lat, lng' hoặc dán link Google Maps có chứa @lat,lng.";
+      $("place-error").textContent = "Tọa độ không hợp lệ. Nhập 'vĩ độ, kinh độ' hoặc dán liên kết bản đồ Google.";
       return;
     }
 
@@ -140,7 +168,7 @@ export function initPlaceModal(onSaved) {
         : await apiFetch("/places", { method: "POST", body });
       $("place-dialog").close();
       showToast(editingPlace ? "Đã cập nhật địa điểm" : "Đã lưu địa điểm mới");
-      await onSaved(saved.id);
+      await (activeOnSaved || defaultOnSaved)(saved.id);
     } catch (err) {
       $("place-error").textContent = err.message;
     }
@@ -149,10 +177,11 @@ export function initPlaceModal(onSaved) {
   $("btn-delete-place").onclick = async () => {
     if (!editingPlace) return;
     try {
-      await apiFetch(`/places/${editingPlace.id}`, { method: "DELETE" });
-      $("place-dialog").close();
-      showToast("Đã xóa địa điểm");
-      await onSaved(null);
+      const deleted = await deletePlaceWithConfirm(editingPlace, async (id) => {
+        $("place-dialog").close();
+        await (activeOnSaved || defaultOnSaved)(id);
+      });
+      if (!deleted) return;
     } catch (err) {
       $("place-error").textContent = err.message;
     }

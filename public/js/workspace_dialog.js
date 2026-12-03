@@ -66,3 +66,8 @@ export function formatPrice(min, max, currency) {
   const amounts = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
   return `${amounts.format(min)}${max == null || max === min ? "" : "–" + amounts.format(max)} ${currency}`;
 }
+
+export function formatUnitPrice(price) {
+  if (price.minimum === 0 && !price.maximum) return "Miễn phí";
+  return `${formatPrice(price.minimum, price.maximum, price.currency)} / ${price.unit === "person" ? "người" : "nhóm"}`;
+}

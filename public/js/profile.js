@@ -1,6 +1,6 @@
 import { $, apiFetch, parseCoordsInput, showToast } from "./api.js";
 import { startPick } from "./map.js";
-import { loadSavedPersonalOrigins, state } from "./state.js";
+import { loadLegacyPersonalOrigins, state } from "./state.js";
 import { h, openForm, option, report } from "./workspace_dialog.js";
 
 function closeProfile() {
@@ -48,10 +48,10 @@ function editOrigin(origin, done, saveLabel = "Lưu mốc") {
   const pos = origin ? `${origin.lat}, ${origin.lng}` : "";
   const form = openForm(origin?.id ? "Sửa điểm xuất phát" : "Lưu điểm xuất phát",
     `<label>Tên mốc <input name="label" required maxlength="100" value="${h(origin?.label)}"></label>
-    <label>Tọa độ <input name="coords" required placeholder="lat, lng" value="${h(pos)}"></label>
+    <label>Tọa độ <input name="coords" required placeholder="vĩ độ, kinh độ" value="${h(pos)}"></label>
     <button type="button" class="btn btn-ghost" id="profile-pick">Ghim trên bản đồ</button>
     <label class="check-row"><input type="checkbox" name="is_default" ${origin?.is_default ? "checked" : ""}> Dùng làm mốc mặc định</label>
-    ${origin?.id ? '<p class="muted small">Các Trip đã xác nhận giữ mốc cũ. Bạn có thể cập nhật hoặc thu hồi trong Trip.</p>' : ""}`,
+    ${origin?.id ? '<p class="muted small">Các chuyến đi đã xác nhận giữ mốc cũ. Bạn có thể cập nhật hoặc thu hồi trong chuyến đi.</p>' : ""}`,
     async (data) => {
       const point = parseCoordsInput(data.get("coords"));
       if (!point) throw new Error("Tọa độ mốc không hợp lệ.");
@@ -84,11 +84,14 @@ function editOrigin(origin, done, saveLabel = "Lưu mốc") {
 }
 
 async function showProfileOrigins() {
-  const [res, friends] = await Promise.all([apiFetch("/profile-origins"), apiFetch("/friends")]);
+  const [res, friends, layersRes] = await Promise.all([
+    apiFetch("/profile-origins"),
+    apiFetch("/friends"),
+    apiFetch("/layers").catch(() => ({ layers: [] })),
+  ]);
   const legacy = [
-    ...state.origins,
-    ...loadSavedPersonalOrigins(true),
-    ...state.layers.filter((l) => l.layer_type === "origin_set").flatMap((l) => l.config?.origins || []),
+    ...loadLegacyPersonalOrigins(),
+    ...(layersRes.layers || []).filter((l) => l.layer_type === "origin_set").flatMap((l) => l.config?.origins || []),
   ].filter((o) => Number.isFinite(Number(o.lat)) && Number.isFinite(Number(o.lng)))
     .filter((o, i, all) => all.findIndex((item) => item.label === o.label && item.lat === o.lat && item.lng === o.lng) === i);
   const form = openForm("Điểm xuất phát của tôi", `

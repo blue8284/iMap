@@ -64,6 +64,13 @@ def test_collections_and_repeated_visits(client_factory):
         assert stops[0]["estimated_price"] == price
         assert "tags" not in stops[0] and "rating" not in stops[0]
         assert outsider.get(trip).status_code == 404
+        assert viewer.delete(trip + "/stops/" + stops[0]["id"]).status_code == 403
+        success(owner.delete(trip + "/stops/" + stops[0]["id"]))
+        assert len(success(owner.get(trip))["stops"]) == 3
+        success(owner.delete(trip + "/routes/" + second_route["id"]))
+        assert owner.delete(trip + "/routes/" + visits[0]["route_id"]).status_code == 400
+        success(owner.delete(trip + "/days/2"))
+        assert owner.delete(trip + "/days/1").status_code == 400
 
         borrowed_trip = "/api/trips/" + success(viewer.post("/api/trips", json={"title": "Địa điểm mượn"}))["id"]
         trips.append((viewer, borrowed_trip))

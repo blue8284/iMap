@@ -21,7 +21,8 @@ export function openAuthDialog() {
   $("auth-logged-in").hidden = !signedIn;
   $("auth-title").textContent = signedIn ? "Tài khoản iMap" : "Đăng nhập iMap";
   if (signedIn) {
-    $("profile-name").textContent = `${state.user.display_name} (${state.user.role})`;
+    const roleLabel = state.user.role === "admin" ? "Quản trị" : "Thành viên";
+    $("profile-name").textContent = `${state.user.display_name} (${roleLabel})`;
     $("profile-username").textContent = `@${state.user.username}`;
     $("profile-user-id").value = state.user.id;
   }

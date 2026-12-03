@@ -618,6 +618,36 @@ def update_route(trip_id: UUID, route_id: UUID, payload: RouteInput, user=Depend
     return {"ok": True}
 
 
+@router.delete("/{trip_id}/routes/{route_id}")
+def delete_route(trip_id: UUID, route_id: UUID, user=Depends(require_user)):
+    with get_db() as conn, conn.cursor() as cur:
+        _require_trip_membership(cur, trip_id, user["id"], "editor", lock=True)
+        cur.execute("SELECT day_number FROM imap.trip_routes WHERE id = %s AND trip_id = %s", (route_id, trip_id))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(404, "Không tìm thấy tuyến.")
+        cur.execute("SELECT COUNT(*) FROM imap.trip_routes WHERE trip_id = %s AND day_number = %s", (trip_id, row[0]))
+        if cur.fetchone()[0] <= 1:
+            raise HTTPException(400, "Mỗi ngày cần ít nhất một tuyến.")
+        cur.execute("DELETE FROM imap.trip_routes WHERE id = %s AND trip_id = %s", (route_id, trip_id))
+    return {"ok": True}
+
+
+@router.delete("/{trip_id}/days/{day_number}")
+def delete_day(trip_id: UUID, day_number: int, user=Depends(require_user)):
+    with get_db() as conn, conn.cursor() as cur:
+        _require_trip_membership(cur, trip_id, user["id"], "editor", lock=True)
+        cur.execute("SELECT day_number FROM imap.trip_days WHERE trip_id = %s", (trip_id,))
+        days = [r[0] for r in cur.fetchall()]
+        if day_number not in days:
+            raise HTTPException(404, "Không tìm thấy ngày.")
+        if len(days) <= 1:
+            raise HTTPException(400, "Chuyến đi cần ít nhất một ngày.")
+        cur.execute("DELETE FROM imap.trip_days WHERE trip_id = %s AND day_number = %s", (trip_id, day_number))
+        cur.execute("DELETE FROM imap.trip_origins WHERE trip_id = %s AND day_number = %s", (trip_id, day_number))
+    return {"ok": True}
+
+
 def _add_stop(cur, trip_id, payload, user_id):
     source_owner = user_id
     copy_price = True

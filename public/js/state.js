@@ -6,23 +6,12 @@ export const state = {
   filteredPlaces: [],
   facets: { countries: [], cities: [], tags: [] },
   allTags: [],
-  layers: [],
   trips: [],
-  collection: null,
   selectMultiple: false,
   selectedPlaces: new Map(),
   tripMode: false,
   selectedPlaceId: null,
   listMode: false,
-
-  // Origin state: each item { id, label, lat, lng, source: 'gps'|'pin'|'saved'|'place'|'trip_member'|'trip_anchor', enabled: true, primary: false }
-  origins: [],
-  originCalcMode: "anchor", // 'anchor' | 'group'
-  distanceEngine: "air",    // 'air' | 'road'
-  radiusKm: "",
-  roadDistances: new Map(), // placeId -> number[] aligned with active origins
-  roadState: "idle",
-  roadCacheKey: "",
 
   filters: {
     q: "",
@@ -38,32 +27,16 @@ export const state = {
   pickSession: null, // { onPick(lat, lng), onCancel() }
 };
 
-function originStorageKey() {
-  return `${ORIGINS_STORAGE_KEY}:${state.user?.id || "guest"}`;
-}
-
-export function loadSavedPersonalOrigins(legacy = false) {
+export function loadLegacyPersonalOrigins() {
   try {
-    const raw = JSON.parse(localStorage.getItem(legacy ? ORIGINS_STORAGE_KEY : originStorageKey()) || "[]");
-    if (!Array.isArray(raw)) return [];
-    return raw.filter((o) => o && typeof o.label === "string" && Number.isFinite(o.lat) && Number.isFinite(o.lng));
+    const userKey = `${ORIGINS_STORAGE_KEY}:${state.user?.id || "guest"}`;
+    const lists = [localStorage.getItem(userKey), localStorage.getItem(ORIGINS_STORAGE_KEY)]
+      .flatMap((raw) => {
+        const parsed = JSON.parse(raw || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      });
+    return lists.filter((o) => o && typeof o.label === "string" && Number.isFinite(o.lat) && Number.isFinite(o.lng));
   } catch {
     return [];
   }
-}
-
-export function persistPersonalOrigins() {
-  try {
-    localStorage.setItem(originStorageKey(), JSON.stringify(state.origins));
-  } catch {}
-}
-
-export function getActiveOrigins() {
-  return state.origins.filter((o) => o.enabled !== false);
-}
-
-export function getPrimaryOrigin() {
-  const active = getActiveOrigins();
-  if (!active.length) return null;
-  return active.find((o) => o.primary) || active[0];
 }

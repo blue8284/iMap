@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#141521">
-  <title>iMap — Nhật ký bản đồ &amp; chuyến đi thanh xuân</title>
+  <title>iMap — Nhật ký địa điểm &amp; hành trình</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Quicksand:wght@600;700&display=swap">
@@ -24,177 +24,107 @@
       </span>
       <div class="brand-text">
         <strong>iMap</strong>
-        <small>Midnight Travel Diary</small>
+        <small>Nhật ký hành trình đêm</small>
       </div>
     </div>
 
-    <nav class="context-bar" aria-label="Khu vực iMap">
-      <button id="nav-collections" class="btn btn-ghost" type="button" aria-current="page">Collections</button>
-      <button id="nav-trips" class="btn btn-ghost" type="button">Trips</button>
+    <nav class="context-bar" aria-label="Khu vực chính">
+      <button id="nav-collections" class="btn btn-ghost" type="button" aria-current="page">Địa điểm</button>
+      <button id="nav-trips" class="btn btn-ghost" type="button">Chuyến đi</button>
     </nav>
 
     <div class="search-box">
-      <input id="search-input" type="search" placeholder="Tìm quán đêm, view chill hoặc #tag (vd: #cafe da lat)..." autocomplete="off">
+      <input id="search-input" type="search" placeholder="Tìm quán đêm, góc đẹp hoặc #thẻ (vd: #cafe da lat)..." autocomplete="off">
     </div>
 
     <div class="topbar-actions">
-      <div class="segmented" role="group" aria-label="Chế độ xem">
-        <button id="view-map" type="button" aria-pressed="true">Bản đồ</button>
-        <button id="view-list" type="button" aria-pressed="false">Danh sách</button>
-      </div>
+      <button id="toggle-map" class="map-switch" type="button" role="switch" aria-checked="true" title="Bật hoặc tắt khung bản đồ">
+        <span class="map-switch-label">Bản đồ</span>
+        <span class="map-switch-track" aria-hidden="true"><span class="map-switch-thumb"></span></span>
+      </button>
       <button id="btn-add-place" class="btn btn-primary" type="button">+ Ghim mới</button>
-      <details class="dropdown">
-        <summary class="btn btn-ghost">Xuất</summary>
-        <div class="dropdown-menu">
-          <a href="/api/places/export?format=csv" download>CSV · Danh sách hiện tại</a>
-          <a href="/api/places/export?format=json" download>JSON · Chuẩn PlaceInput</a>
-          <a href="/api/places/export?format=csv&amp;template_only=true" download>CSV · Template nhập mẫu</a>
-        </div>
-      </details>
       <button id="btn-auth" class="btn btn-ghost" type="button">Đăng nhập</button>
     </div>
   </header>
 
   <main class="workspace" id="workspace">
-    <aside class="sidebar" aria-label="Quản lý layer và tìm kiếm">
+    <aside class="sidebar" aria-label="Quản lý địa điểm và thẻ">
       <div class="sidebar-scroll">
-        <section id="trip-workspace" hidden aria-label="Lịch trình Trip"></section>
+        <section id="trip-workspace" hidden aria-label="Lịch trình chuyến đi"></section>
         <div id="collections-workspace">
-          <section class="panel collection-panel" id="collection-controls" hidden>
+          <!-- Lọc địa điểm theo thẻ & thuộc tính -->
+          <section class="panel">
             <div class="panel-head">
-              <label for="collection-select">Collections</label>
-              <button id="collection-snapshot" type="button" class="btn-xs">Tạo bộ sưu tập từ kết quả này</button>
+              <h3>Lọc địa điểm</h3>
+              <button id="btn-clear-filters" class="btn-xs" type="button">Đặt lại</button>
             </div>
-            <select id="collection-select"><option value="">Tất cả địa điểm</option></select>
-            <div id="collection-actions" class="chip-wrap" hidden>
-              <button id="collection-edit" type="button" class="btn-xs">Sửa danh sách</button>
-              <button id="collection-share" type="button" class="btn-xs">Chia sẻ</button>
+
+            <div class="source-toggles">
+              <label class="toggle-pill"><input type="checkbox" data-source="mine" checked> Của tôi</label>
+              <label class="toggle-pill"><input type="checkbox" data-source="friends" checked> Hội bạn</label>
+              <label class="toggle-pill"><input type="checkbox" data-source="public" checked> Khám phá</label>
             </div>
+
+            <div class="field-grid">
+              <label>Quốc gia
+                <select id="filter-country">
+                  <option value="">Tất cả</option>
+                </select>
+              </label>
+              <label>Thành phố
+                <select id="filter-city">
+                  <option value="">Tất cả</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="field-grid">
+              <label>Trạng thái
+                <select id="filter-status">
+                  <option value="">Tất cả</option>
+                  <option value="want_to_go">Muốn đi</option>
+                  <option value="visited">Đã đi</option>
+                  <option value="favorite">Yêu thích</option>
+                </select>
+              </label>
+              <label>Sắp xếp
+                <select id="sort-mode">
+                  <option value="updated">Mới cập nhật</option>
+                  <option value="rating">Đánh giá cao</option>
+                  <option value="name">Tên A-Z</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="tag-filter-head">
+              <span>Thẻ</span>
+              <button id="btn-tag-mode" class="btn-xs" type="button" data-mode="and">Khớp tất cả thẻ</button>
+            </div>
+            <div id="tag-chips" class="chip-wrap"></div>
           </section>
 
-        <!-- Saved Layers -->
-        <section class="panel" id="saved-layers-panel">
-          <div class="panel-head">
-            <h3>Bộ lọc đã lưu</h3>
-            <button id="btn-save-filter-layer" class="btn-xs" type="button" title="Lưu bộ lọc hiện tại">+ Lưu lọc</button>
-          </div>
-          <div id="saved-layers-list" class="chip-wrap"></div>
-          <div id="legacy-origins-list" class="chip-wrap" aria-label="Bộ mốc xuất phát đã lưu"></div>
-        </section>
-
-        <!-- Origin Layer Controls -->
-        <section class="panel">
-          <div class="panel-head">
-            <h3>Điểm xuất phát</h3>
-            <span id="origin-count" class="count-pill">0</span>
-          </div>
-          <div class="origin-actions">
-            <button id="btn-origin-gps" class="btn-xs" type="button">GPS của tôi</button>
-            <button id="btn-origin-pick" class="btn-xs" type="button">Ghim trên map</button>
-            <button id="btn-save-origin-layer" class="btn-xs" type="button">Lưu bộ mốc</button>
-          </div>
-          <div id="pick-banner" class="pick-banner" hidden>
-            <span id="pick-banner-text">Click lên bản đồ để chọn tọa độ...</span>
-            <button id="btn-cancel-pick" class="btn-xs" type="button">Hủy</button>
-          </div>
-          <div id="origins-list" class="origins-list"></div>
-          <div id="origin-options" class="origin-options" hidden>
-            <div class="field-grid">
-              <label>Cách tính
-                <select id="origin-calc-mode">
-                  <option value="anchor">1 Tâm chính</option>
-                  <option value="group">Cả nhóm (Max/Avg)</option>
-                </select>
-              </label>
-              <label>Đo đường
-                <select id="distance-engine">
-                  <option value="air">Đường chim bay</option>
-                  <option value="road">Ô tô / Xe máy (OSRM)</option>
-                </select>
-              </label>
+          <!-- Danh sách địa điểm -->
+          <section class="panel results-panel">
+            <div class="panel-head">
+              <h3>Danh sách địa điểm <span id="results-count" class="count-pill">0</span></h3>
+              <span id="results-summary" class="muted small"></span>
             </div>
-            <label id="radius-wrap">Bán kính quanh tâm
-              <select id="radius-filter">
-                <option value="">Không giới hạn</option>
-                <option value="2">Trong 2 km</option>
-                <option value="5">Trong 5 km</option>
-                <option value="10">Trong 10 km</option>
-                <option value="25">Trong 25 km</option>
-              </select>
-            </label>
-            <p id="route-status" class="muted small"></p>
-          </div>
-        </section>
-
-        <!-- Destination Layer Controls -->
-        <section class="panel">
-          <div class="panel-head">
-            <h3>Lọc điểm đến</h3>
-            <button id="btn-clear-filters" class="btn-xs" type="button">Đặt lại</button>
-          </div>
-
-          <div class="source-toggles">
-            <label class="toggle-pill"><input type="checkbox" data-source="mine" checked> Của tôi</label>
-            <label class="toggle-pill"><input type="checkbox" data-source="friends" checked> Hội bạn</label>
-            <label class="toggle-pill"><input type="checkbox" data-source="public" checked> Khám phá</label>
-          </div>
-
-          <div class="field-grid">
-            <label>Quốc gia
-              <select id="filter-country">
-                <option value="">Tất cả</option>
-              </select>
-            </label>
-            <label>Thành phố
-              <select id="filter-city">
-                <option value="">Tất cả</option>
-              </select>
-            </label>
-          </div>
-
-          <div class="field-grid">
-            <label>Trạng thái
-              <select id="filter-status">
-                <option value="">Tất cả</option>
-                <option value="want_to_go">Muốn đi</option>
-                <option value="visited">Đã đi</option>
-                <option value="favorite">Yêu thích</option>
-              </select>
-            </label>
-            <label>Sắp xếp
-              <select id="sort-mode">
-                <option value="updated">Mới cập nhật</option>
-                <option value="distance">Gần nhất</option>
-                <option value="rating">Đánh giá cao</option>
-                <option value="name">Tên A-Z</option>
-              </select>
-            </label>
-          </div>
-
-          <div class="tag-filter-head">
-            <span>Tags</span>
-            <button id="btn-tag-mode" class="btn-xs" type="button" data-mode="and">Khớp tất cả (AND)</button>
-          </div>
-          <div id="tag-chips" class="chip-wrap"></div>
-        </section>
-
-        <!-- Results -->
-        <section class="panel results-panel">
-          <div class="panel-head">
-            <h3>Danh sách ghim <span id="results-count" class="count-pill">0</span></h3>
-            <span id="results-summary" class="muted small"></span>
-          </div>
-          <div id="place-selection" class="chip-wrap" hidden>
-            <button id="btn-pick-places" class="btn-xs" type="button" aria-pressed="false">Chọn nhiều ghim</button>
-            <button id="btn-batch-trip" class="btn-xs active" type="button" hidden>Thêm vào Trip</button>
-          </div>
-          <div id="results-list" class="results-list"></div>
-        </section>
+            <div id="place-selection" class="chip-wrap" hidden>
+              <button id="btn-pick-places" class="btn-xs" type="button" aria-pressed="false">Chọn nhiều ghim</button>
+              <button id="btn-batch-trip" class="btn-xs active" type="button" hidden>Thêm vào chuyến đi</button>
+            </div>
+            <div id="results-list" class="results-list"></div>
+          </section>
         </div>
       </div>
     </aside>
 
-    <div class="trip-map-switch" hidden><button id="trip-toggle-map" class="btn btn-ghost" type="button"></button></div>
+    <div class="trip-map-switch" hidden>
+      <button id="trip-toggle-map" class="map-switch" type="button" role="switch" aria-checked="false" title="Bật hoặc tắt bản đồ chuyến đi">
+        <span class="map-switch-label">Bản đồ</span>
+        <span class="map-switch-track" aria-hidden="true"><span class="map-switch-thumb"></span></span>
+      </button>
+    </div>
     <div id="trip-pick-banner" class="pick-banner" hidden>
       <span id="trip-pick-banner-text"></span>
       <button id="trip-cancel-pick" class="btn-xs" type="button">Hủy</button>
@@ -202,20 +132,28 @@
     <section class="map-stage">
       <div id="map" class="map-twilight"></div>
       <div class="map-controls">
-        <button id="btn-map-theme" type="button" aria-label="Chuyển chế độ bản đồ đêm/sáng" title="Bản đồ đêm dịu mắt (bấm để đổi)">🌙</button>
+        <button id="btn-map-theme" type="button" aria-label="Chuyển chế độ bản đồ đêm hoặc sáng" title="Bản đồ đêm dịu mắt (bấm để đổi)">🌙</button>
         <button id="btn-zoom-in" type="button" aria-label="Phóng to">+</button>
         <button id="btn-zoom-out" type="button" aria-label="Thu nhỏ">−</button>
-        <button id="btn-fit-map" type="button" aria-label="Xem toàn bộ">Fit</button>
+        <button id="btn-fit-map" type="button" aria-label="Xem toàn bộ" title="Xem toàn bộ điểm">⌖</button>
       </div>
-      <article id="place-detail" class="place-detail" hidden></article>
+      <div id="trip-map-legend" class="trip-map-legend" hidden>
+        <span class="legend-chip"><i class="legend-dot meeting">H</i> Điểm hẹn</span>
+        <span class="legend-chip"><i class="legend-dot departure">↗</i> Xuất phát</span>
+        <span class="legend-chip"><i class="legend-dot stop">1</i> Điểm dừng</span>
+        <span class="legend-chip"><i class="legend-line solid"></i> Ô tô</span>
+        <span class="legend-chip"><i class="legend-line dashed"></i> Ước tính</span>
+      </div>
     </section>
+    <div id="place-detail-backdrop" class="detail-backdrop" hidden></div>
+    <article id="place-detail" class="place-detail" hidden></article>
   </main>
 
-  <!-- Auth Dialog -->
+  <!-- Hộp thoại Tài khoản -->
   <dialog id="auth-dialog">
     <div class="dialog-card">
       <div class="auth-hero-art">
-        <img src="assets/illustrations/auth-welcome.jpg" alt="Nhật ký du lịch tuổi mới lớn ban đêm">
+        <img src="assets/illustrations/auth-welcome.jpg" alt="Nhật ký du lịch ban đêm">
         <div class="auth-hero-scrim"></div>
       </div>
       <div class="dialog-head">
@@ -223,25 +161,25 @@
         <button class="icon-close" data-close="auth-dialog" type="button" aria-label="Đóng">✕</button>
       </div>
       <div id="auth-logged-out">
-        <p class="muted">Đăng nhập để lưu góc chill riêng, kết nối hội bạn và lên kèo Trip. Phiên được giữ bằng Cookie bảo mật.</p>
+        <p class="muted">Đăng nhập để lưu góc quán riêng, kết nối hội bạn và lên kế hoạch chuyến đi. Phiên được giữ bằng phiên đăng nhập bảo mật.</p>
         <form id="login-form" class="form-stack">
-          <label>Username
+          <label>Tên đăng nhập
             <input name="username" required autocomplete="username" placeholder="vd: admin hoặc guest1">
           </label>
-          <label>Passcode
-            <input name="passcode" type="password" required autocomplete="current-password" placeholder="Nhập passcode">
+          <label>Mật khẩu
+            <input name="passcode" type="password" required autocomplete="current-password" placeholder="Nhập mật khẩu">
           </label>
           <p id="login-error" class="form-error" role="status"></p>
           <button class="btn btn-primary" type="submit">Mở nhật ký</button>
         </form>
         <div class="demo-accounts">
-          <span class="muted small">Tài khoản test tạo sẵn:</span>
+          <span class="muted small">Tài khoản dùng thử tạo sẵn:</span>
           <div class="chip-wrap">
             <button type="button" class="chip-btn" data-demo-login="admin" data-demo-pass="admin123">admin / admin123</button>
             <button type="button" class="chip-btn" data-demo-login="guest1" data-demo-pass="guest123">guest1 / guest123</button>
             <button type="button" class="chip-btn" data-demo-login="guest2" data-demo-pass="guest123">guest2 / guest123</button>
           </div>
-          <p class="muted small">Google Sign-In đã mở sẵn cột trong schema và sẽ kích hoạt ở giai đoạn sau.</p>
+          <p class="muted small">Đăng nhập Google sẽ được bổ sung ở giai đoạn sau.</p>
         </div>
       </div>
       <div id="auth-logged-in" hidden>
@@ -249,8 +187,8 @@
           <strong id="profile-name"></strong>
           <span id="profile-username" class="muted"></span>
           <div class="copy-row">
-            <input id="profile-user-id" readonly aria-label="User ID">
-            <button id="btn-copy-uid" class="btn btn-ghost" type="button">Copy User ID</button>
+            <input id="profile-user-id" readonly aria-label="Mã tài khoản">
+            <button id="btn-copy-uid" class="btn btn-ghost" type="button">Sao chép mã</button>
           </div>
         </div>
         <div class="dialog-actions">
@@ -262,7 +200,7 @@
     </div>
   </dialog>
 
-  <!-- Quick Add / Edit Place Dialog -->
+  <!-- Hộp thoại Thêm / Sửa địa điểm -->
   <dialog id="place-dialog">
     <form id="place-form" class="dialog-card">
       <div class="dialog-head">
@@ -275,18 +213,18 @@
         </label>
 
         <div class="coord-row">
-          <label>Tọa độ hoặc link Google Maps *
-            <input name="coords" required placeholder="10.7745, 106.7042 hoặc dán link Maps">
+          <label>Tọa độ hoặc liên kết Google Maps *
+            <input name="coords" required placeholder="10.7745, 106.7042 hoặc dán liên kết bản đồ">
           </label>
-          <button id="btn-pick-place" class="btn btn-ghost" type="button">Ghim map</button>
+          <button id="btn-pick-place" class="btn btn-ghost" type="button">Ghim bản đồ</button>
         </div>
 
         <div>
-          <span class="field-label">Tags (chọn nhanh hoặc gõ rồi nhấn Enter)</span>
+          <span class="field-label">Thẻ (chọn nhanh hoặc gõ rồi nhấn Enter)</span>
           <div id="place-tag-suggestions" class="chip-wrap small-gap"></div>
           <div class="tag-input-row">
-            <input id="place-tag-input" placeholder="Gõ tag mới, vd: rooftop, da-lat-2026">
-            <button id="btn-add-tag-chip" class="btn btn-ghost" type="button">Thêm tag</button>
+            <input id="place-tag-input" placeholder="Gõ thẻ mới, vd: quan-dem, da-lat-2026">
+            <button id="btn-add-tag-chip" class="btn btn-ghost" type="button">Thêm thẻ</button>
           </div>
           <div id="place-selected-tags" class="chip-wrap small-gap"></div>
         </div>
@@ -317,7 +255,7 @@
                 <select name="visibility">
                   <option value="private">Chỉ mình tôi</option>
                   <option value="friends">Bạn bè</option>
-                  <option value="public" id="opt-public" hidden>Công khai (Admin)</option>
+                  <option value="public" id="opt-public" hidden>Công khai (Quản trị)</option>
                 </select>
               </label>
             </div>
@@ -325,7 +263,7 @@
               <label>Đánh giá (1-5)
                 <input name="rating" type="number" min="1" max="5">
               </label>
-              <label>Link nguồn / Review
+              <label>Liên kết nguồn / Đánh giá
                 <input name="source_url" type="url" maxlength="600" placeholder="https://...">
               </label>
             </div>
@@ -345,7 +283,7 @@
     </form>
   </dialog>
 
-  <!-- Friends & Trips Dialog -->
+  <!-- Hộp thoại Hội bạn -->
   <dialog id="social-dialog">
     <div class="dialog-card wide">
       <div class="dialog-head">
@@ -355,7 +293,7 @@
 
       <section class="tab-pane">
         <form id="friend-search-form" class="inline-form">
-          <input name="q" required placeholder="Tìm bạn theo user_id hoặc @username...">
+          <input name="q" required placeholder="Tìm bạn theo mã tài khoản hoặc @tên_đăng_nhập...">
           <button class="btn btn-primary" type="submit">Tìm</button>
         </form>
         <ul id="friend-search-results" class="clean-list"></ul>
