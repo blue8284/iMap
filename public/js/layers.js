@@ -261,7 +261,12 @@ function renderResults(items, onEditPlace, onAddPlaceToTrip) {
 
   const box = $("results-list");
   if (!items.length) {
-    box.innerHTML = '<p class="muted small">Không có địa điểm phù hợp bộ lọc hiện tại.</p>';
+    box.innerHTML = `
+      <div class="empty-state">
+        <img src="assets/illustrations/empty-places.jpg" alt="Chưa có địa điểm phù hợp">
+        <strong>Chưa tìm thấy góc nào ở đây</strong>
+        <p>Thử nới bộ lọc, đổi #tag hoặc bấm "+ Ghim mới" để lưu điểm hẹn tiếp theo nhé.</p>
+      </div>`;
     return;
   }
 
@@ -322,7 +327,7 @@ function renderPlaceDetail(onEditPlace, onAddPlaceToTrip) {
       <button id="btn-close-detail" class="icon-close" type="button" aria-label="Đóng">✕</button>
     </div>
     <div class="chip-wrap small-gap">
-      <span class="tag-pill">${escapeHTML(STATUS_LABELS[p.status] || p.status)}</span>
+      <span class="tag-pill status-${escapeHTML(p.status)}">${escapeHTML(STATUS_LABELS[p.status] || p.status)}</span>
       <span class="tag-pill">@${escapeHTML(p.owner_username)}</span>
       ${p.rating ? `<span class="tag-pill">★ ${p.rating}/5</span>` : ""}
       ${(p.tags || []).map((t) => `<span class="tag-pill" style="border-color:${escapeHTML(t.color)}">#${escapeHTML(t.slug)}</span>`).join("")}

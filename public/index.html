@@ -3,8 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#0b1110">
-  <title>iMap — Bản đồ cá nhân &amp; hành trình nhóm</title>
+  <meta name="theme-color" content="#141521">
+  <title>iMap — Nhật ký bản đồ &amp; chuyến đi thanh xuân</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Quicksand:wght@600;700&display=swap">
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="css/style.css">
   <script src="vendor/leaflet.js" defer></script>
@@ -13,10 +16,15 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="brand-badge">iM</span>
+      <span class="brand-badge" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          <path d="M19 3v4M21 5h-4"/>
+        </svg>
+      </span>
       <div class="brand-text">
         <strong>iMap</strong>
-        <small>Personal &amp; Trip Map</small>
+        <small>Midnight Travel Diary</small>
       </div>
     </div>
 
@@ -25,11 +33,11 @@
       <select id="context-trip" title="Chuyển giữa Bản đồ cá nhân và Trip">
         <option value="">Bản đồ cá nhân</option>
       </select>
-      <button id="btn-social" class="btn btn-ghost" type="button">Bạn bè &amp; Trip</button>
+      <button id="btn-social" class="btn btn-ghost" type="button">Hội bạn &amp; Trip</button>
     </div>
 
     <div class="search-box">
-      <input id="search-input" type="search" placeholder="Tìm địa điểm, thành phố hoặc #tag (vd: #cafe da lat)..." autocomplete="off">
+      <input id="search-input" type="search" placeholder="Tìm quán đêm, view chill hoặc #tag (vd: #cafe da lat)..." autocomplete="off">
     </div>
 
     <div class="topbar-actions">
@@ -37,7 +45,7 @@
         <button id="view-map" type="button" aria-pressed="true">Bản đồ</button>
         <button id="view-list" type="button" aria-pressed="false">Danh sách</button>
       </div>
-      <button id="btn-add-place" class="btn btn-primary" type="button">+ Lưu nhanh</button>
+      <button id="btn-add-place" class="btn btn-primary" type="button">+ Ghim mới</button>
       <details class="dropdown">
         <summary class="btn btn-ghost">Xuất</summary>
         <div class="dropdown-menu">
@@ -55,21 +63,33 @@
       <div class="sidebar-scroll">
         <!-- Active Trip Banner -->
         <section id="trip-banner" class="panel trip-banner" hidden>
-          <div class="panel-head">
-            <div>
-              <span class="eyebrow">Đang bật Trip Mode</span>
+          <div class="trip-hero-art">
+            <img src="assets/illustrations/trip-night-banner.jpg" alt="Minh họa chuyến đi đêm cùng hội bạn">
+            <div class="trip-hero-scrim"></div>
+            <div class="trip-hero-overlay">
+              <span class="eyebrow">Trip Mode · Đang lên kèo</span>
               <h2 id="trip-banner-title">Trip</h2>
             </div>
-            <button id="btn-exit-trip" class="btn-xs" type="button">Thoát Trip</button>
+            <button id="btn-exit-trip" class="btn-xs trip-exit-btn" type="button">Thoát Trip</button>
           </div>
           <p id="trip-banner-meta" class="muted"></p>
           <div id="trip-stops-preview" class="trip-stops-preview"></div>
         </section>
 
+        <!-- Cozy Night Diary Intro (shown when not in Trip Mode) -->
+        <section class="mood-card" aria-label="Góc nhật ký đêm">
+          <img class="mood-card-bg" src="assets/illustrations/trip-night-banner.jpg" alt="">
+          <div class="mood-card-body">
+            <span class="mood-pill">✦ Midnight Pastel</span>
+            <strong>Đêm nay rủ hội bạn đi đâu?</strong>
+            <p>Lưu toạ độ quán khuya, góc săn mây và chia sẻ lịch trình tuổi 20.</p>
+          </div>
+        </section>
+
         <!-- Saved Layers -->
         <section class="panel" id="saved-layers-panel">
           <div class="panel-head">
-            <h3>Layer đã lưu</h3>
+            <h3>Bộ sưu tập đã lưu</h3>
             <button id="btn-save-filter-layer" class="btn-xs" type="button" title="Lưu bộ lọc hiện tại">+ Lưu lọc</button>
           </div>
           <div id="saved-layers-list" class="chip-wrap"></div>
@@ -78,7 +98,7 @@
         <!-- Origin Layer Controls -->
         <section class="panel">
           <div class="panel-head">
-            <h3>Điểm xuất phát (Origins)</h3>
+            <h3>Điểm xuất phát</h3>
             <span id="origin-count" class="count-pill">0</span>
           </div>
           <div class="origin-actions">
@@ -102,7 +122,7 @@
               <label>Đo đường
                 <select id="distance-engine">
                   <option value="air">Đường chim bay</option>
-                  <option value="road">Ô tô (OSRM)</option>
+                  <option value="road">Ô tô / Xe máy (OSRM)</option>
                 </select>
               </label>
             </div>
@@ -122,13 +142,13 @@
         <!-- Destination Layer Controls -->
         <section class="panel">
           <div class="panel-head">
-            <h3>Layer Điểm đến</h3>
+            <h3>Lọc điểm đến</h3>
             <button id="btn-clear-filters" class="btn-xs" type="button">Đặt lại</button>
           </div>
 
           <div class="source-toggles">
             <label class="toggle-pill"><input type="checkbox" data-source="mine" checked> Của tôi</label>
-            <label class="toggle-pill"><input type="checkbox" data-source="friends" checked> Bạn bè</label>
+            <label class="toggle-pill"><input type="checkbox" data-source="friends" checked> Hội bạn</label>
             <label class="toggle-pill"><input type="checkbox" data-source="public" checked> Khám phá</label>
           </div>
 
@@ -174,7 +194,7 @@
         <!-- Results -->
         <section class="panel results-panel">
           <div class="panel-head">
-            <h3>Địa điểm <span id="results-count" class="count-pill">0</span></h3>
+            <h3>Danh sách ghim <span id="results-count" class="count-pill">0</span></h3>
             <span id="results-summary" class="muted small"></span>
           </div>
           <div id="results-list" class="results-list"></div>
@@ -183,8 +203,9 @@
     </aside>
 
     <section class="map-stage">
-      <div id="map"></div>
+      <div id="map" class="map-twilight"></div>
       <div class="map-controls">
+        <button id="btn-map-theme" type="button" aria-label="Chuyển chế độ bản đồ đêm/sáng" title="Bản đồ đêm dịu mắt (bấm để đổi)">🌙</button>
         <button id="btn-zoom-in" type="button" aria-label="Phóng to">+</button>
         <button id="btn-zoom-out" type="button" aria-label="Thu nhỏ">−</button>
         <button id="btn-fit-map" type="button" aria-label="Xem toàn bộ">Fit</button>
@@ -196,12 +217,16 @@
   <!-- Auth Dialog -->
   <dialog id="auth-dialog">
     <div class="dialog-card">
+      <div class="auth-hero-art">
+        <img src="assets/illustrations/auth-welcome.jpg" alt="Nhật ký du lịch tuổi mới lớn ban đêm">
+        <div class="auth-hero-scrim"></div>
+      </div>
       <div class="dialog-head">
         <h2 id="auth-title">Đăng nhập iMap</h2>
         <button class="icon-close" data-close="auth-dialog" type="button" aria-label="Đóng">✕</button>
       </div>
       <div id="auth-logged-out">
-        <p class="muted">Đăng nhập để lưu địa điểm cá nhân, kết bạn và tạo Trip. Phiên được giữ bằng Cookie bảo mật.</p>
+        <p class="muted">Đăng nhập để lưu góc chill riêng, kết nối hội bạn và lên kèo Trip. Phiên được giữ bằng Cookie bảo mật.</p>
         <form id="login-form" class="form-stack">
           <label>Username
             <input name="username" required autocomplete="username" placeholder="vd: admin hoặc guest1">
@@ -210,7 +235,7 @@
             <input name="passcode" type="password" required autocomplete="current-password" placeholder="Nhập passcode">
           </label>
           <p id="login-error" class="form-error" role="status"></p>
-          <button class="btn btn-primary" type="submit">Đăng nhập</button>
+          <button class="btn btn-primary" type="submit">Mở nhật ký</button>
         </form>
         <div class="demo-accounts">
           <span class="muted small">Tài khoản test tạo sẵn:</span>
@@ -242,12 +267,12 @@
   <dialog id="place-dialog">
     <form id="place-form" class="dialog-card">
       <div class="dialog-head">
-        <h2 id="place-dialog-title">Lưu địa điểm mới</h2>
+        <h2 id="place-dialog-title">Ghim địa điểm mới</h2>
         <button class="icon-close" data-close="place-dialog" type="button" aria-label="Đóng">✕</button>
       </div>
       <div class="form-stack">
         <label>Tên địa điểm *
-          <input name="name" required maxlength="160" placeholder="vd: Là Việt Coffee, Bún chả...">
+          <input name="name" required maxlength="160" placeholder="vd: Là Việt Coffee, Đồi Thiên Phúc Đức...">
         </label>
 
         <div class="coord-row">
@@ -314,7 +339,7 @@
         <p id="place-error" class="form-error" role="status"></p>
         <div class="dialog-actions">
           <button id="btn-delete-place" class="btn btn-danger" type="button" hidden>Xóa</button>
-          <button class="btn btn-primary" type="submit">Lưu địa điểm</button>
+          <button class="btn btn-primary" type="submit">Lưu vào bản đồ</button>
         </div>
       </div>
     </form>
@@ -324,18 +349,18 @@
   <dialog id="social-dialog">
     <div class="dialog-card wide">
       <div class="dialog-head">
-        <h2>Bạn bè &amp; Chuyến đi (Trips)</h2>
+        <h2>Hội bạn &amp; Chuyến đi (Trips)</h2>
         <button class="icon-close" data-close="social-dialog" type="button" aria-label="Đóng">✕</button>
       </div>
 
       <div class="tab-bar">
         <button id="tab-trips" class="tab-btn active" type="button">Trips</button>
-        <button id="tab-friends" class="tab-btn" type="button">Bạn bè</button>
+        <button id="tab-friends" class="tab-btn" type="button">Hội bạn</button>
       </div>
 
       <section id="pane-trips" class="tab-pane">
         <form id="create-trip-form" class="inline-form">
-          <input name="title" required maxlength="120" placeholder="Tên Trip mới (vd: Tokyo Thu 2026)">
+          <input name="title" required maxlength="120" placeholder="Tên Trip mới (vd: Đà Lạt Săn Mây)">
           <input name="description" maxlength="200" placeholder="Ghi chú ngắn...">
           <button class="btn btn-primary" type="submit">Tạo Trip</button>
         </form>
@@ -368,10 +393,10 @@
           </div>
 
           <div class="sub-block">
-            <h4>Điểm neo của Trip (Khách sạn, Sân bay...)</h4>
+            <h4>Điểm neo của Trip (Homestay, Ga tàu...)</h4>
             <ul id="trip-origins-list" class="clean-list"></ul>
             <form id="add-trip-origin-form" class="inline-form">
-              <input name="label" required placeholder="Tên khách sạn / ga...">
+              <input name="label" required placeholder="Tên homestay / ga...">
               <input name="coords" required placeholder="lat, lng">
               <button id="btn-pick-trip-anchor" class="btn btn-ghost" type="button">Ghim</button>
               <button class="btn btn-primary" type="submit">Thêm neo</button>
@@ -396,7 +421,7 @@
           <ul id="friends-incoming" class="clean-list"></ul>
         </div>
         <div class="sub-block">
-          <h4>Bạn bè đã kết nối</h4>
+          <h4>Hội bạn đã kết nối</h4>
           <ul id="friends-accepted" class="clean-list"></ul>
         </div>
       </section>

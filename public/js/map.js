@@ -7,6 +7,19 @@ let originLayer;
 let pathLayer;
 let roadSeq = 0;
 
+const MAP_THEME_KEY = "imap_map_theme";
+
+function applyMapTheme(theme) {
+  const isTwilight = theme !== "day";
+  const mapEl = $("map");
+  const btn = $("btn-map-theme");
+  if (mapEl) mapEl.classList.toggle("map-twilight", isTwilight);
+  if (btn) {
+    btn.textContent = isTwilight ? "🌙" : "☀️";
+    btn.title = isTwilight ? "Bản đồ đêm dịu mắt (bấm để chuyển sang sáng)" : "Bản đồ sáng gốc (bấm để chuyển sang đêm dịu)";
+  }
+}
+
 export function initMap(onSelectPlace) {
   map = L.map("map", { zoomControl: false, minZoom: 2, maxZoom: 19 }).setView([10.785, 106.695], 12);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -17,6 +30,16 @@ export function initMap(onSelectPlace) {
   }).addTo(map);
   map.attributionControl.setPrefix(false);
   L.control.scale({ imperial: false, position: "bottomleft" }).addTo(map);
+
+  applyMapTheme(localStorage.getItem(MAP_THEME_KEY) || "twilight");
+  const themeBtn = $("btn-map-theme");
+  if (themeBtn) {
+    themeBtn.onclick = () => {
+      const next = $("map").classList.contains("map-twilight") ? "day" : "twilight";
+      localStorage.setItem(MAP_THEME_KEY, next);
+      applyMapTheme(next);
+    };
+  }
 
   placeLayer = L.layerGroup().addTo(map);
   originLayer = L.layerGroup().addTo(map);
@@ -161,7 +184,7 @@ export function renderMapMarkers(onSelectPlace) {
 
   for (const p of state.filteredPlaces) {
     const selected = p.id === state.selectedPlaceId;
-    const pinColor = p.tags?.[0]?.color || "#10b981";
+    const pinColor = p.tags?.[0]?.color || "#f7b2a6";
     const marker = L.marker([p.lat, p.lng], {
       icon: L.divIcon({
         className: "map-pin",
@@ -201,7 +224,7 @@ export function renderMapMarkers(onSelectPlace) {
     if (selectedPlace) {
       L.polyline(
         [[o.lat, o.lng], [selectedPlace.lat, selectedPlace.lng]],
-        { color: "#a78bfa", weight: 2, dashArray: "6 6", interactive: false }
+        { color: "#cbb6e8", weight: 2.2, opacity: 0.85, dashArray: "6 6", interactive: false }
       ).addTo(pathLayer);
     }
   });
