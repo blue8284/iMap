@@ -7,6 +7,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
+from ..pricing import Price
 from ..auth import get_current_user, require_user
 from ..db import dict_one, dict_rows, get_db
 from ..helpers import (
@@ -35,6 +36,7 @@ class PlaceInput(BaseModel):
     source_type: Literal["manual", "import_file", "natural_text", "demo"] = "manual"
     source_url: Optional[str] = Field(default=None, max_length=600)
     tags: list[str] = Field(default_factory=list, max_length=30)
+    reference_price: Price | None = None
     metadata: dict = Field(default_factory=dict)
 
 
@@ -51,6 +53,7 @@ class PlacePatch(BaseModel):
     notes: Optional[str] = Field(default=None, max_length=2000)
     source_url: Optional[str] = Field(default=None, max_length=600)
     tags: Optional[list[str]] = Field(default=None, max_length=30)
+    reference_price: Price | None = None
     metadata: Optional[dict] = None
 
 
@@ -64,9 +67,9 @@ def _insert_place(cur, owner_id: str, item: PlaceInput) -> str:
         """
         INSERT INTO imap.places (
             owner_id, visibility, status, name, address, country_code, region_city,
-            lat, lng, rating, notes, source_type, source_url, metadata
+            lat, lng, rating, notes, source_type, source_url, metadata, reference_price
         )
-        VALUES (%s::uuid, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)
+        VALUES (%s::uuid, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb)
         RETURNING id
         """,
         (
@@ -84,6 +87,7 @@ def _insert_place(cur, owner_id: str, item: PlaceInput) -> str:
             item.source_type,
             item.source_url.strip() if item.source_url else None,
             json.dumps(item.metadata or {}),
+            item.reference_price.model_dump_json() if item.reference_price is not None else None,
         ),
     )
     place_id = dict_one(cur)["id"]
@@ -97,7 +101,7 @@ def _fetch_place_by_id(cur, place_id: str) -> dict | None:
         """
         SELECT p.id::text, p.owner_id::text, u.username AS owner_username, u.display_name AS owner_display_name,
                p.visibility, p.status, p.name, p.address, p.country_code, p.region_city,
-               p.lat, p.lng, p.rating, p.notes, p.source_type, p.source_url, p.metadata,
+               p.lat, p.lng, p.rating, p.notes, p.source_type, p.source_url, p.metadata, p.reference_price,
                p.created_at, p.updated_at,
                COALESCE(
                    json_agg(
@@ -139,7 +143,7 @@ def _query_places(
     base_sql = f"""
         SELECT p.id::text, p.owner_id::text, u.username AS owner_username, u.display_name AS owner_display_name,
                p.visibility, p.status, p.name, p.address, p.country_code, p.region_city,
-               p.lat, p.lng, p.rating, p.notes, p.source_type, p.source_url, p.metadata,
+               p.lat, p.lng, p.rating, p.notes, p.source_type, p.source_url, p.metadata, p.reference_price,
                p.search_norm, p.created_at, p.updated_at,
                COALESCE(
                    json_agg(
@@ -395,9 +399,9 @@ def update_place(place_id: str, payload: PlacePatch, user: dict = Depends(requir
                 assignments = []
                 params = []
                 for col, val in updates.items():
-                    if col == "metadata":
-                        assignments.append("metadata = %s::jsonb")
-                        params.append(json.dumps(val or {}))
+                    if col in ("metadata", "reference_price"):
+                        assignments.append(f"{col} = %s::jsonb")
+                        params.append(json.dumps(val or {}) if col == "metadata" else (json.dumps(val) if val is not None else None))
                     elif col in ("lat", "lng"):
                         assignments.append(f"{col} = %s")
                         params.append(round(val, 6))

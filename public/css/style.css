@@ -750,3 +750,73 @@ dialog::backdrop { background: rgba(9, 10, 18, 0.72); backdrop-filter: blur(4px)
   .workspace { height: auto; min-height: calc(100vh - 96px); grid-template-columns: 1fr; }
   .map-stage { height: 56vh; }
 }
+
+[hidden] { display: none !important; }
+.context-bar button[aria-current="page"] { color: var(--text); background: #343346; }
+.collection-panel label { font-weight: 700; }
+.collection-panel select { width: 100%; margin-bottom: 8px; }
+#legacy-origins-list:not(:empty) { margin-top: 10px; }
+#place-selection { margin-bottom: 8px; }
+.trip-mode { grid-template-columns: minmax(380px, 450px) minmax(0, 1fr); }
+.trip-map-switch { display: none; }
+.trip-mode .sidebar-scroll { padding: 14px; display: block; }
+.planner-head, .planner-panel, .planner-summary {
+  margin-bottom: 12px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.planner-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.planner-head h1 { font: 700 clamp(22px, 5vw, 28px)/1.18 "Quicksand", sans-serif; margin: 6px 0 0; }
+.planner-panel h2, .planner-summary h2 { font-size: 16px; margin: 0; }
+.planner-panel h3 { font-size: 15px; margin: 0; }
+.planner-panel p, .planner-summary p { margin: 7px 0; }
+.planner-trip-card {
+  display: grid; gap: 4px; width: 100%; border-radius: 10px; margin-top: 8px;
+  padding: 12px; text-align: left; background: #232437; color: inherit; border: 1px solid var(--border);
+}
+.trip-days { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
+.trip-days button[aria-pressed="true"], #btn-pick-places[aria-pressed="true"] { background: #403754; color: #fff; }
+.trip-totals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 0; }
+.trip-totals div { background: #202132; padding: 8px; border-radius: 8px; }
+.trip-totals dt { font-size: 11px; color: var(--muted); }
+.trip-totals dd { margin: 4px 0 0; font-weight: 700; font-size: 13px; overflow-wrap: anywhere; }
+.trip-totals .cost-total { grid-column: 1 / -1; }
+.planner-route { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 10px; }
+.planner-rows { display: grid; gap: 8px; padding: 0; margin: 8px 0; list-style: none; }
+.planner-row {
+  display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--border);
+  border-left: 2px solid #bc9de0; border-radius: 8px; background: #202132;
+}
+.planner-row.selected, .planner-row:focus { outline: 2px solid #f6af9a; outline-offset: -2px; }
+.stop-link { display: flex; gap: 8px; align-items: center; color: inherit; text-align: left; padding: 0; background: transparent; border: 0; }
+.stop-number, .itinerary-pin {
+  display: inline-grid; place-items: center; min-width: 25px; height: 25px; border-radius: 50%;
+  color: #22172a; background: #ffb297; font-weight: 800; font-size: 13px;
+}
+.itinerary-pin { border: 2px solid #211a2e; width: 28px; height: 28px; box-shadow: 0 2px 5px #0009; }
+.itinerary-pin.meeting, .itinerary-pin.departure { background: #cbb6e8; }
+.draft-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.route-alert { color: #ffb297; }
+.price-fields { border: 1px solid var(--border); border-radius: 10px; min-width: 0; display: grid; gap: 8px; padding: 10px; }
+.price-fields legend { padding: 0 4px; font-weight: 700; }
+.price-fields input { width: 100%; }
+.form-stack .check-row, .check-row { display: flex; flex-direction: row; align-items: center; gap: 7px; }
+.check-row input[type="checkbox"] { width: auto; flex: none; margin: 0; }
+.choice-list, .preview-list { max-height: 36vh; overflow: auto; }
+.choice-list label { padding: 8px 6px; border-bottom: 1px solid var(--border); }
+.choice-list small { display: block; color: var(--muted); }
+.profile-origin { flex-wrap: wrap; }
+.profile-grants { flex-basis: 100%; }
+#trip-pick-banner { grid-column: 1 / -1; margin: 0 10px; }
+.trip-mode:has(#trip-pick-banner:not([hidden])) { grid-template-rows: auto minmax(0, 1fr); }
+@media (max-width: 860px) {
+  .trip-mode, .trip-mode:has(#trip-pick-banner:not([hidden])) { display: flex; flex-direction: column; }
+  .trip-mode .sidebar { height: auto; }
+  .trip-mode .sidebar-scroll { overflow: visible; height: auto; padding-bottom: 0; }
+  .trip-map-switch:not([hidden]) { display: flex; order: -1; position: sticky; top: 0; z-index: 5; padding: 8px 14px; background: #171827; }
+  .trip-mode:not(.trip-map-view):not(.profile-map-pick) .map-stage,
+  .trip-map-view .planner-timeline, .profile-map-pick .planner-timeline { display: none; }
+  .trip-map-view .map-stage, .profile-map-pick .map-stage { height: 56vh; }
+}

@@ -28,13 +28,10 @@
       </div>
     </div>
 
-    <div class="context-bar">
-      <label class="sr-only" for="context-trip">Ngữ cảnh bản đồ</label>
-      <select id="context-trip" title="Chuyển giữa Bản đồ cá nhân và Trip">
-        <option value="">Bản đồ cá nhân</option>
-      </select>
-      <button id="btn-social" class="btn btn-ghost" type="button">Hội bạn &amp; Trip</button>
-    </div>
+    <nav class="context-bar" aria-label="Khu vực iMap">
+      <button id="nav-collections" class="btn btn-ghost" type="button" aria-current="page">Collections</button>
+      <button id="nav-trips" class="btn btn-ghost" type="button">Trips</button>
+    </nav>
 
     <div class="search-box">
       <input id="search-input" type="search" placeholder="Tìm quán đêm, view chill hoặc #tag (vd: #cafe da lat)..." autocomplete="off">
@@ -61,38 +58,28 @@
   <main class="workspace" id="workspace">
     <aside class="sidebar" aria-label="Quản lý layer và tìm kiếm">
       <div class="sidebar-scroll">
-        <!-- Active Trip Banner -->
-        <section id="trip-banner" class="panel trip-banner" hidden>
-          <div class="trip-hero-art">
-            <img src="assets/illustrations/trip-night-banner.jpg" alt="Minh họa chuyến đi đêm cùng hội bạn">
-            <div class="trip-hero-scrim"></div>
-            <div class="trip-hero-overlay">
-              <span class="eyebrow">Trip Mode · Đang lên kèo</span>
-              <h2 id="trip-banner-title">Trip</h2>
+        <section id="trip-workspace" hidden aria-label="Lịch trình Trip"></section>
+        <div id="collections-workspace">
+          <section class="panel collection-panel" id="collection-controls" hidden>
+            <div class="panel-head">
+              <label for="collection-select">Collections</label>
+              <button id="collection-snapshot" type="button" class="btn-xs">Tạo bộ sưu tập từ kết quả này</button>
             </div>
-            <button id="btn-exit-trip" class="btn-xs trip-exit-btn" type="button">Thoát Trip</button>
-          </div>
-          <p id="trip-banner-meta" class="muted"></p>
-          <div id="trip-stops-preview" class="trip-stops-preview"></div>
-        </section>
-
-        <!-- Cozy Night Diary Intro (shown when not in Trip Mode) -->
-        <section class="mood-card" aria-label="Góc nhật ký đêm">
-          <img class="mood-card-bg" src="assets/illustrations/trip-night-banner.jpg" alt="">
-          <div class="mood-card-body">
-            <span class="mood-pill">✦ Midnight Pastel</span>
-            <strong>Đêm nay rủ hội bạn đi đâu?</strong>
-            <p>Lưu toạ độ quán khuya, góc săn mây và chia sẻ lịch trình tuổi 20.</p>
-          </div>
-        </section>
+            <select id="collection-select"><option value="">Tất cả địa điểm</option></select>
+            <div id="collection-actions" class="chip-wrap" hidden>
+              <button id="collection-edit" type="button" class="btn-xs">Sửa danh sách</button>
+              <button id="collection-share" type="button" class="btn-xs">Chia sẻ</button>
+            </div>
+          </section>
 
         <!-- Saved Layers -->
         <section class="panel" id="saved-layers-panel">
           <div class="panel-head">
-            <h3>Bộ sưu tập đã lưu</h3>
+            <h3>Bộ lọc đã lưu</h3>
             <button id="btn-save-filter-layer" class="btn-xs" type="button" title="Lưu bộ lọc hiện tại">+ Lưu lọc</button>
           </div>
           <div id="saved-layers-list" class="chip-wrap"></div>
+          <div id="legacy-origins-list" class="chip-wrap" aria-label="Bộ mốc xuất phát đã lưu"></div>
         </section>
 
         <!-- Origin Layer Controls -->
@@ -197,11 +184,21 @@
             <h3>Danh sách ghim <span id="results-count" class="count-pill">0</span></h3>
             <span id="results-summary" class="muted small"></span>
           </div>
+          <div id="place-selection" class="chip-wrap" hidden>
+            <button id="btn-pick-places" class="btn-xs" type="button" aria-pressed="false">Chọn nhiều ghim</button>
+            <button id="btn-batch-trip" class="btn-xs active" type="button" hidden>Thêm vào Trip</button>
+          </div>
           <div id="results-list" class="results-list"></div>
         </section>
+        </div>
       </div>
     </aside>
 
+    <div class="trip-map-switch" hidden><button id="trip-toggle-map" class="btn btn-ghost" type="button"></button></div>
+    <div id="trip-pick-banner" class="pick-banner" hidden>
+      <span id="trip-pick-banner-text"></span>
+      <button id="trip-cancel-pick" class="btn-xs" type="button">Hủy</button>
+    </div>
     <section class="map-stage">
       <div id="map" class="map-twilight"></div>
       <div class="map-controls">
@@ -257,6 +254,8 @@
           </div>
         </div>
         <div class="dialog-actions">
+          <button id="btn-social" class="btn btn-ghost" type="button">Hội bạn</button>
+          <button id="btn-profile-origins" class="btn btn-ghost" type="button">Điểm xuất phát của tôi</button>
           <button id="btn-logout" class="btn btn-danger" type="button">Đăng xuất</button>
         </div>
       </div>
@@ -336,6 +335,7 @@
           </div>
         </details>
 
+        <fieldset id="place-price" class="price-fields"></fieldset>
         <p id="place-error" class="form-error" role="status"></p>
         <div class="dialog-actions">
           <button id="btn-delete-place" class="btn btn-danger" type="button" hidden>Xóa</button>
@@ -349,68 +349,11 @@
   <dialog id="social-dialog">
     <div class="dialog-card wide">
       <div class="dialog-head">
-        <h2>Hội bạn &amp; Chuyến đi (Trips)</h2>
+        <h2>Hội bạn</h2>
         <button class="icon-close" data-close="social-dialog" type="button" aria-label="Đóng">✕</button>
       </div>
 
-      <div class="tab-bar">
-        <button id="tab-trips" class="tab-btn active" type="button">Trips</button>
-        <button id="tab-friends" class="tab-btn" type="button">Hội bạn</button>
-      </div>
-
-      <section id="pane-trips" class="tab-pane">
-        <form id="create-trip-form" class="inline-form">
-          <input name="title" required maxlength="120" placeholder="Tên Trip mới (vd: Đà Lạt Săn Mây)">
-          <input name="description" maxlength="200" placeholder="Ghi chú ngắn...">
-          <button class="btn btn-primary" type="submit">Tạo Trip</button>
-        </form>
-
-        <div class="field-grid">
-          <label>Chọn Trip để quản lý
-            <select id="manage-trip-select">
-              <option value="">-- Chọn Trip --</option>
-            </select>
-          </label>
-          <div class="trip-open-wrap">
-            <button id="btn-activate-trip" class="btn btn-primary" type="button" disabled>Mở trên bản đồ</button>
-          </div>
-        </div>
-
-        <div id="trip-manage-body" hidden>
-          <div class="sub-block">
-            <h4>Thành viên &amp; Điểm xuất phát</h4>
-            <ul id="trip-members-list" class="clean-list"></ul>
-            <form id="add-trip-member-form" class="inline-form">
-              <input name="target" required placeholder="Nhập user_id hoặc @username bạn bè">
-              <button class="btn btn-ghost" type="submit">Thêm vào Trip</button>
-            </form>
-            <form id="my-trip-origin-form" class="inline-form">
-              <input name="origin_label" placeholder="Tên điểm xuất phát của tôi">
-              <input name="coords" placeholder="lat, lng">
-              <button id="btn-pick-trip-member-origin" class="btn btn-ghost" type="button">Ghim</button>
-              <button class="btn btn-primary" type="submit">Chia sẻ điểm</button>
-            </form>
-          </div>
-
-          <div class="sub-block">
-            <h4>Điểm neo của Trip (Homestay, Ga tàu...)</h4>
-            <ul id="trip-origins-list" class="clean-list"></ul>
-            <form id="add-trip-origin-form" class="inline-form">
-              <input name="label" required placeholder="Tên homestay / ga...">
-              <input name="coords" required placeholder="lat, lng">
-              <button id="btn-pick-trip-anchor" class="btn btn-ghost" type="button">Ghim</button>
-              <button class="btn btn-primary" type="submit">Thêm neo</button>
-            </form>
-          </div>
-
-          <div class="sub-block">
-            <h4>Điểm dừng đã lên lịch</h4>
-            <ul id="trip-stops-list" class="clean-list"></ul>
-          </div>
-        </div>
-      </section>
-
-      <section id="pane-friends" class="tab-pane" hidden>
+      <section class="tab-pane">
         <form id="friend-search-form" class="inline-form">
           <input name="q" required placeholder="Tìm bạn theo user_id hoặc @username...">
           <button class="btn btn-primary" type="submit">Tìm</button>
@@ -423,12 +366,28 @@
         <div class="sub-block">
           <h4>Hội bạn đã kết nối</h4>
           <ul id="friends-accepted" class="clean-list"></ul>
+          <h4>Mốc bạn bè đã chia sẻ</h4>
+          <ul id="friends-origins" class="clean-list"></ul>
         </div>
       </section>
       <p id="social-status" class="form-error" role="status"></p>
     </div>
   </dialog>
 
+  <dialog id="workspace-dialog" aria-labelledby="workspace-dialog-title">
+    <form id="workspace-form" class="dialog-card wide">
+      <div class="dialog-head">
+        <h2 id="workspace-dialog-title"></h2>
+        <button type="button" class="icon-close" data-close="workspace-dialog" aria-label="Đóng">✕</button>
+      </div>
+      <div id="workspace-form-fields" class="form-stack"></div>
+      <p id="workspace-form-error" class="form-error" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" data-close="workspace-dialog">Đóng</button>
+        <button id="workspace-form-save" type="submit" class="btn btn-primary">Lưu</button>
+      </div>
+    </form>
+  </dialog>
   <div id="toast" class="toast" hidden></div>
 </body>
 </html>

@@ -1,6 +1,7 @@
 import { $, apiFetch, escapeHTML, parseCoordsInput, showToast, slugifyTag } from "./api.js";
 import { openAuthDialog } from "./auth.js";
 import { startPick } from "./map.js";
+import { priceFields, readPrice } from "./workspace_dialog.js";
 import { state } from "./state.js";
 
 let editingPlace = null;
@@ -56,6 +57,7 @@ export function openPlaceModal(place = null) {
   editingPlace = place;
   const form = $("place-form");
   form.reset();
+  $("place-price").innerHTML = priceFields(place?.reference_price, "Chi phí tham khảo");
   $("place-error").textContent = "";
   $("place-dialog-title").textContent = place ? "Sửa địa điểm" : "Lưu địa điểm mới";
   $("btn-delete-place").hidden = !place;
@@ -132,6 +134,7 @@ export function initPlaceModal(onSaved) {
     };
 
     try {
+      body.reference_price = readPrice(new FormData(form));
       const saved = editingPlace
         ? await apiFetch(`/places/${editingPlace.id}`, { method: "PATCH", body })
         : await apiFetch("/places", { method: "POST", body });
